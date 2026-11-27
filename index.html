@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Potongin</title>
+<meta name="theme-color" content="#0f0f14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Potongin">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/svg+xml" href="icons/logo.svg">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/mp4box@0.5.2/dist/mp4box.all.min.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img class="logo" src="icons/logo.svg" alt=""> Potongin</div>
+  <div id="topInfo" class="muted small"></div>
+</header>
+
+<main id="view"></main>
+
+<nav class="tabs">
+  <button data-tab="home" class="active"><span>🏠</span>Beranda</button>
+  <button data-tab="studio"><span>🎬</span>Studio</button>
+  <button data-tab="campaigns"><span>📋</span>Kampanye</button>
+  <button data-tab="dashboard"><span>📊</span>Cuan</button>
+  <button data-tab="settings"><span>⚙️</span>Atur</button>
+</nav>
+
+<div id="modal" class="modal hidden"><div class="sheet" id="sheet"></div></div>
+<div id="toast" class="toast hidden"></div>
+<input type="file" id="filePick" accept="video/*" hidden>
+<input type="file" id="backupPick" accept="application/json" hidden>
+</body>
+</html>
