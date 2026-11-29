@@ -1,4 +1,4 @@
-const CACHE = 'potongin-v12';
+const CACHE = 'potongin-v13';
 const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'cerita.js', 'manifest.json', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/logo.svg',
   'https://cdn.jsdelivr.net/npm/mp4box@0.5.2/dist/mp4box.all.min.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
