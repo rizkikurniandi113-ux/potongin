@@ -43,10 +43,10 @@ const DB = (() => {
 
 const DEFAULTS = {
   settings: {
-    workerUrl: 'https://potongin-api.rizkikurniandi113.workers.dev', license: '', provider: 'groq', lang: 'id', niche: 'teknologi, bisnis, keuangan, mindset',
-    res: 720, dailyTarget: 3, usdRate: 16500, watermark: '@sekilmu.id', momentsPerBlock: 3,
+    workerUrl: 'https://potongin-api.rizkikurniandi113.workers.dev', license: '', provider: 'groq', lang: 'id', niche: 'teknologi, bisnis, keuangan, mindset, keluarga',
+    res: 720, dailyTarget: 3, usdRate: 16500, watermark: '@sekilmu.id', momentsPerBlock: 3, pabrikPin: '',
   },
-  campaigns: [], posts: [], projects: [], svideos: [], rec: null,
+  campaigns: [], posts: [], projects: [], svideos: [], ceritas: [], rec: null,
 };
 let D = JSON.parse(JSON.stringify(DEFAULTS));
 const FILES = {}; // projectId -> File (hanya selama sesi)
@@ -60,7 +60,7 @@ async function api(path, opts = {}) {
   for (let attempt = 0; attempt < 5; attempt++) {
     let r;
     try {
-      r = await fetch(base + path, { ...opts, headers: { 'X-License': D.settings.license || '', ...(opts.headers || {}) } });
+      r = await fetch(base + path, { ...opts, headers: { 'X-License': D.settings.license || '', 'X-Pabrik-Pin': D.settings.pabrikPin || '', ...(opts.headers || {}) } });
     } catch (e) { throw new Error('Tidak bisa terhubung ke Worker. Cek URL & internet.'); }
     const j = await r.json().catch(() => ({ error: 'Respons tidak valid (' + r.status + ')' }));
     if (r.status === 429 && !/Kuota harian/.test(j.error || '')) {
@@ -317,15 +317,15 @@ function paintRec(r) {
   const box = $('#rec'); if (!box) return;
   box.innerHTML = `
     ${r.tip ? `<div class="note" style="margin:0 0 10px">💡 ${esc(r.tip)}</div>` : ''}
-    ${(r.picks || []).length ? `<div class="list">${r.picks.map(p => `
+    ${(r.picks || []).length ? `<div class="list">${r.picks.map((p, i) => `
       <div class="item"><div class="row" style="align-items:flex-start">
         ${p.thumb ? `<img class="thumb" src="${esc(p.thumb)}" alt="">` : ''}
-        <div class="grow"><b class="small">${esc(p.title)}</b><div class="tiny muted">${esc(p.channel)} · ${num(p.views)} views</div></div></div>
+        <div class="grow"><b class="small">${esc(p.title)}</b><div class="tiny muted">${esc(p.channel)} · ${num(p.views)} views${p.published ? ' · ' + fmtDate(String(p.published).slice(0, 10)) : ''}</div></div></div>
         ${p.why ? `<div class="small" style="margin-top:6px">${esc(p.why)}</div>` : ''}
         <div>${(p.angles || []).map(a => `<span class="chip y">${esc(a)}</span>`).join('')}</div>
-        <a class="small" href="${esc(p.url)}" target="_blank" rel="noopener">▶ Tonton di YouTube</a>
-      </div>`).join('')}</div>` : `<div class="muted small">${r.source === 'ai' ? 'Tambahkan YOUTUBE_API_KEY di Worker agar muncul daftar podcast yang sedang ramai.' : 'Belum ada data podcast trending.'}</div>`}
-    ${(r.videoIdeas || []).length ? `<h3 style="margin-top:14px">✍️ Ide video orisinal hari ini</h3><div class="tiny muted" style="margin-bottom:4px">Konten orisinal untuk akun sendiri (aman untuk monetisasi). Ketuk ⚡ untuk langsung dibuatkan drafnya.</div>${r.videoIdeas.map((v, i) => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line);gap:10px;align-items:flex-start"><div class="grow small"><b>${esc(v.topic)}</b><div class="muted">🪝 “${esc(v.hook)}” <span class="chip">${esc((TV_STYLES.find(x => x[0] === v.style) || [, 'Edukasi'])[1])}</span></div></div><button class="btn pri sm" data-act="ideaMake" data-i="${i}">⚡ Buat</button></div>`).join('')}` : ''}
+        <div class="row" style="gap:8px;margin-top:8px"><a class="btn sm grow" href="${esc(p.url)}" target="_blank" rel="noopener">▶ Tonton</a><button class="btn sm pri grow" data-act="pickClip" data-i="${i}">✂️ Klip otomatis</button></div>
+      </div>`).join('')}</div>${r.source === 'rss' ? `<div class="tiny muted" style="margin-top:6px">📡 Diambil dari channel podcast Indonesia populer (episode terbaru, diurutkan views).${r.ytError ? ' ⚠️ ' + esc(r.ytError) : ''}</div>` : ''}` : `<div class="muted small">⚠️ Daftar podcast belum bisa dimuat hari ini.${r.ytError ? ' ' + esc(r.ytError) : ''} Tekan ↻ Segarkan beberapa saat lagi.</div>`}
+    ${(r.videoIdeas || []).length ? `<h3 style="margin-top:14px">✍️ Ide video orisinal hari ini</h3><div class="tiny muted" style="margin-bottom:4px">Konten orisinal untuk akun sendiri (aman untuk monetisasi). Ketuk ⚡ untuk langsung dibuatkan drafnya.</div>${r.videoIdeas.map((v, i) => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line);gap:10px;align-items:flex-start"><div class="grow small"><b>${esc(v.topic)}</b><div class="muted">🪝 “${esc(v.hook)}” ${PILAR_UI[v.pilar] ? `<span class="chip">${PILAR_UI[v.pilar]}</span> ` : ''}<span class="chip">${esc((TV_STYLES.find(x => x[0] === v.style) || [, 'Edukasi'])[1])}</span></div></div><button class="btn pri sm" data-act="ideaMake" data-i="${i}">⚡ Buat</button></div>`).join('')}` : ''}
     ${(r.ideas || []).length ? `<h3 style="margin-top:12px">💭 Ide tema klip</h3>${r.ideas.map(i => `<div class="item small" style="padding:6px 0;border-bottom:1px solid var(--line)"><b>${esc(i.theme)}</b><div class="muted">Hook: “${esc(i.hook)}”${i.source ? ' · ' + esc(i.source) : ''}</div></div>`).join('')}` : ''}
     <div class="note">⚖️ Klip konten orang lain hanya jika ada izin atau kampanye clipping resmi, supaya akun aman dari klaim hak cipta.</div>`;
 }
@@ -337,6 +337,7 @@ const SEL = new Set(); // antrean export terpilih: "m:<id>" / "c:<id>"
 VIEWS.studio = arg => {
   if (arg && arg.project) return projectView(arg.project);
   if (arg && arg.sv) return svView(arg.sv);
+  if (arg && arg.cerita) return crView(arg.cerita);
   const ps = D.projects.slice().sort((a, b) => b.createdAt - a.createdAt);
   const svs = (D.svideos || []).slice().sort((a, b) => b.createdAt - a.createdAt);
   $('#view').innerHTML = `
@@ -345,6 +346,8 @@ VIEWS.studio = arg => {
       <button class="bigbtn" data-act="newProject"><span>🎙️</span><b>Klip dari video</b><small>Podcast / footage kampanye</small></button>
       <button class="bigbtn" data-act="newTopic"><span>✍️</span><b>Video dari topik</b><small>Naskah + suara + visual AI</small></button>
     </div>
+    <button class="bigbtn crhero" data-act="crNew"><span>🎨</span><b>Video Cerita AI <i class="chip y" style="font-style:normal">BARU</i></b><small>1 judul → naskah, gambar ilustrasi, suara & video panjang. YouTube + FB Pro bersambung + video pendek sekaligus.</small></button>
+    ${typeof crListHtml === 'function' ? crListHtml() : ''}
     ${svs.length ? `<h3 style="margin:6px 2px 8px">✍️ Video dari topik</h3>` + svs.map(v => `
       <div class="card" data-act="openSV" data-id="${v.id}"><div class="row between"><b class="grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(v.title || v.topic || 'Tanpa judul')}</b><span class="chip ${v.exported ? 'g' : ''}">${v.exported ? '✅ jadi' : v.scenes.length ? 'draf' : 'baru'}</span></div>
       <div class="small muted" style="margin-top:4px">${v.scenes.length} adegan · ${v.duration} dtk · ${esc((TV_STYLES.find(x => x[0] === v.style) || [, ''])[1])}</div></div>`).join('') : ''}
@@ -370,6 +373,7 @@ $('#filePick').addEventListener('change', async e => {
   const p = { id: uid(), name: f.name.replace(/\.[^.]+$/, ''), fileName: f.name, fileSize: f.size, duration: dur, createdAt: Date.now(), transcript: null, moments: [], clips: [], campaignId: '' };
   D.projects.push(p); FILES[p.id] = f; save();
   go('studio', { project: p.id });
+  if (AUTO_AFTER_PICK) { AUTO_AFTER_PICK = false; setTimeout(() => ACT.autoOpen(), 300); }
 });
 function videoDuration(f) {
   return new Promise(res => { const v = document.createElement('video'); v.preload = 'metadata'; v.onloadedmetadata = () => { res(v.duration || 0); URL.revokeObjectURL(v.src); }; v.onerror = () => res(0); v.src = URL.createObjectURL(f); });
@@ -827,7 +831,7 @@ function renderEditor() {
       <label>Caption dasar + hashtag</label><textarea id="inCap">${esc(c.captionText ?? joinCaption(c.caption, c.hashtags))}</textarea>
       <div class="sub2" style="margin-top:14px">
         <h3>📱 Caption per platform</h3>
-        <button class="btn sm pri block" data-act="aiPlat">✨ Buat caption 4 platform (AI)</button>
+        <button class="btn sm pri block" data-act="aiPlat">✨ Buat caption 5 platform (AI)</button>
         <div class="seg" style="margin-top:10px">${PLATS.map(x => `<button data-act="platTab" data-k="${x.k}" class="${(ED.plat || 'tiktok') === x.k ? 'on' : ''}">${x.icon} ${x.n}</button>`).join('')}</div>
         <textarea id="platCap" style="margin-top:8px;min-height:110px"></textarea>
         <div class="tiny muted" id="platTip" style="margin-top:4px"></div>
@@ -955,9 +959,10 @@ ACT.pickHook = el => { ED.clip.hook = el.dataset.h; ED.clip.showHook = true; $('
 /* ---------- Caption per platform ---------- */
 const PLATS = [
   { k: 'tiktok', n: 'TikTok', icon: '🎵', post: 'TikTok', tip: 'Singkat + ajakan komentar, 3–5 hashtag.' },
-  { k: 'reels', n: 'Reels', icon: '📸', post: 'Reels', tip: 'Ajakan simpan/bagikan, 5–8 hashtag. Upload file asli (tanpa watermark TikTok).' },
+  { k: 'reels', n: 'IG', icon: '📸', post: 'Reels', tip: 'Instagram Reels: ajakan simpan/bagikan, MAKSIMAL 5 hashtag (aturan Instagram). Upload file asli (tanpa watermark TikTok).' },
   { k: 'shorts', n: 'Shorts', icon: '▶️', post: 'Shorts', tip: 'Baris pertama = judul (maks ±70 karakter). Sertakan #Shorts.' },
   { k: 'facebook', n: 'FB', icon: '📘', post: 'Facebook', tip: 'Gaya bercerita + pertanyaan di akhir, maks 3 hashtag. Cocok untuk FB Pro.' },
+  { k: 'threads', n: 'Threads', icon: '🧵', post: 'Threads', tip: 'Gaya ngobrol, maks 500 huruf, tanpa hashtag: pilih 1 topik di tombol Tag saat posting. Video maks 5 menit.' },
 ];
 const platByK = k => PLATS.find(x => x.k === k);
 const campTags = c => campById(c.campaignId)?.preset?.tags || '';
@@ -974,6 +979,7 @@ function defaultPcaps(c) {
     reels: base,
     shorts: `${(c.hook || c.title || 'Klip').slice(0, 70)} #Shorts\n\n${plain}${tags.length ? '\n' + tags.slice(0, 3).join(' ') : ''}`.trim(),
     facebook: `${plain}${tags.length ? '\n\n' + tags.slice(0, 3).join(' ') : ''}`.trim(),
+    threads: plain.slice(0, 450),
   };
 }
 const platCaps = c => ({ ...defaultPcaps(c), ...(c.pcaps || {}) });
@@ -992,10 +998,10 @@ async function genPlatCaps(c, proj) {
   if (!text) text = (c.caps || []).map(x => x.text).join(' ');
   if (!text) throw new Error('Buat subtitle dulu agar AI tahu isi klipnya');
   const r = await api('/platform-captions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: D.settings.provider, text, title: c.title, hook: c.hook, niche: D.settings.niche }) });
-  c.pcaps = { tiktok: r.tiktok, reels: r.reels, shorts: [r.shorts_title, r.shorts_desc].filter(Boolean).join('\n\n'), facebook: r.facebook };
+  c.pcaps = { tiktok: r.tiktok, reels: r.instagram || r.reels, shorts: [r.shorts_title, r.shorts_desc].filter(Boolean).join('\n\n'), facebook: r.facebook, ...(r.threads ? { threads: r.threads + (r.threads_topik ? `\n\n(topik: ${r.threads_topik})` : '') } : {}) };
 }
 ACT.aiPlat = async el => {
-  const msg = $('#platMsg'); el.disabled = true; msg.textContent = 'AI menulis caption untuk 4 platform…';
+  const msg = $('#platMsg'); el.disabled = true; msg.textContent = 'AI menulis caption untuk 5 platform…';
   try { await genPlatCaps(ED.clip, ED.proj); paintPlat(); msg.textContent = '✅ Caption TikTok, Reels, Shorts & FB siap. Tag wajib kampanye otomatis ditambahkan saat disalin.'; }
   catch (e) { msg.textContent = '⚠️ ' + e.message; }
   el.disabled = false;
@@ -1060,7 +1066,7 @@ ACT.qOpen = () => {
       <label class="row" style="gap:6px;margin:0;color:var(--txt)"><input type="checkbox" id="qCaps" checked> Subtitle otomatis</label>
       <label class="row" style="gap:6px;margin:0;color:var(--txt)"><input type="checkbox" id="qLive" checked> 🔥 Subtitle hidup (AI)</label>
       <label class="row" style="gap:6px;margin:0;color:var(--txt)"><input type="checkbox" id="qFace" checked> 🤖 Auto-reframe wajah</label>
-      <label class="row" style="gap:6px;margin:0;color:var(--txt)"><input type="checkbox" id="qPlat" checked> 📱 Caption 4 platform (AI)</label>
+      <label class="row" style="gap:6px;margin:0;color:var(--txt)"><input type="checkbox" id="qPlat" checked> 📱 Caption 5 platform (AI)</label>
     </div>
     <div class="note">Proses berjalan satu per satu. Colokkan charger, biarkan layar menyala, dan jangan pindah aplikasi. Perkiraan: ±(durasi klip + 20 detik) per klip.</div>
     <button class="btn pri block" style="margin-top:12px" data-act="qStart">Mulai export</button>`);
@@ -1091,7 +1097,7 @@ async function runQueue(p, items, opt) {
     try {
       if (st) st.textContent = '⚙️';
       await prepareClip(p, c, t => { if (txt) txt.textContent = `${i + 1}/${items.length} · ${t}`; });
-      if (opt.plat && !c.pcaps) { if (txt) txt.textContent = `${i + 1}/${items.length} · AI menulis caption 4 platform…`; try { await genPlatCaps(c, p); } catch (e) { console.warn(e); } }
+      if (opt.plat && !c.pcaps) { if (txt) txt.textContent = `${i + 1}/${items.length} · AI menulis caption 5 platform…`; try { await genPlatCaps(c, p); } catch (e) { console.warn(e); } }
       if (st) st.textContent = '🎬';
       const r = await renderClip(c, pct => { setP(pct); if (txt) txt.textContent = `${i + 1}/${items.length} · Merekam ${Math.round(pct)}%`; });
       c.exported = true; upsertClip(p, c);
@@ -1118,7 +1124,7 @@ ACT.autoOpen = () => {
       <label class="row" style="gap:6px;margin:0;color:var(--txt)"><input type="checkbox" id="qCaps" checked> Subtitle otomatis</label>
       <label class="row" style="gap:6px;margin:0;color:var(--txt)"><input type="checkbox" id="qLive" checked> 🔥 Subtitle hidup (AI)</label>
       <label class="row" style="gap:6px;margin:0;color:var(--txt)"><input type="checkbox" id="qFace" checked> 🤖 Auto-reframe wajah</label>
-      <label class="row" style="gap:6px;margin:0;color:var(--txt)"><input type="checkbox" id="qPlat" checked> 📱 Caption 4 platform (AI)</label>
+      <label class="row" style="gap:6px;margin:0;color:var(--txt)"><input type="checkbox" id="qPlat" checked> 📱 Caption 5 platform (AI)</label>
     </div>
     <div class="note">Colokkan charger & biarkan layar menyala. Perkiraan: transkrip beberapa menit + ±(durasi klip + 20 detik) per klip.</div>
     <button class="btn pri block" style="margin-top:12px" data-act="autoStart">⚡ Mulai otomatis</button>`);
@@ -1149,7 +1155,8 @@ ACT.autoStart = async () => {
 };
 
 /* ======================= ✍️ VIDEO DARI TOPIK ======================= */
-const TV_STYLES = [['edukasi', 'Edukasi'], ['list', 'Daftar'], ['cerita', 'Cerita'], ['fakta', 'Fakta']];
+const TV_STYLES = [['edukasi', 'Edukasi'], ['list', 'Daftar'], ['cerita', 'Cerita'], ['fakta', 'Fakta'], ['keluarga', 'Cerita keluarga']];
+const PILAR_UI = { bisnis: '💼 Bisnis', teknologi: '🤖 Teknologi', keuangan: '💰 Keuangan', mindset: '🧠 Mindset', keluarga: '👨‍👩‍👧 Keluarga' };
 let SVCUR = null, SVRUN = null;
 const MEDIA = {}; // url -> elemen video/gambar yang sudah dimuat
 function newSV(topic = '', style = 'edukasi') {
@@ -1346,6 +1353,7 @@ function svView(id) {
       <label>Durasi</label>${seg('duration', [[30, '30 dtk'], [45, '45 dtk'], [60, '60 dtk']])}
       <label>Suara narasi (AI)</label>${seg('voice', [['wanita', '👩 Wanita'], ['pria', '👨 Pria'], ['none', '🔇 Tanpa suara']])}
       <div class="row" style="gap:8px;margin-top:12px"><button class="btn grow" data-act="svGen">📝 Buat naskah</button><button class="btn pri grow" data-act="svAuto">⚡ Otomatis sampai jadi</button></div>
+      <button class="btn block" style="margin-top:8px" data-act="svPabrik">🎬 Kirim ke Pabrik (suara Kilo + infografis, hasil ke Telegram)</button>
       <div id="svProg" class="hidden" style="margin-top:10px"><div class="small" id="svTxt"></div><div class="prog" style="margin-top:6px"><i id="svBar"></i></div></div>
     </div>
     ${has ? `
@@ -1376,7 +1384,7 @@ function svView(id) {
       <label>Watermark</label><input id="svWm" value="${esc(sv.watermark)}">
     </div>
     <div class="card"><h3>📤 Export</h3>
-      <div class="small muted">Berjalan real-time (video 45 detik ≈ 45 detik). Biarkan layar menyala. Caption 4 platform dibuat otomatis.</div>
+      <div class="small muted">Berjalan real-time (video 45 detik ≈ 45 detik). Biarkan layar menyala. Caption 5 platform dibuat otomatis.</div>
       <button class="btn pri block" style="margin-top:10px" data-act="svExport">🚀 Export video</button>
     </div>` : `<div class="note">Isi topik lalu tekan <b>⚡ Otomatis sampai jadi</b> untuk langsung mendapat video, atau <b>📝 Buat naskah</b> untuk mengecek naskah dulu. Butuh ide? Lihat <b>Ide video hari ini</b> di Beranda.</div>`}`;
   $('#svTopic').addEventListener('input', e => { sv.topic = e.target.value; save(); });
@@ -1429,7 +1437,7 @@ async function svFinish(sv, onP) {
   await svAssets(sv, onP);
   await svPrepare(sv);
   if (sv.lively && !sv.livened) { onP('AI menghidupkan subtitle…', 72); try { await livenCaps(sv); } catch (e) { console.warn(e); } }
-  if (!sv.pcaps) { onP('AI menulis caption 4 platform…', 76); try { await genPlatCaps(sv, null); } catch (e) { console.warn(e); } }
+  if (!sv.pcaps) { onP('AI menulis caption 5 platform…', 76); try { await genPlatCaps(sv, null); } catch (e) { console.warn(e); } }
   sv.captionText = sv.captionText ?? joinCaption(sv.caption, sv.hashtags);
   save();
   let wake = null; navigator.wakeLock?.request('screen').then(w => wake = w).catch(() => {});
@@ -1455,13 +1463,66 @@ ACT.svAuto = async el => {
   } catch (e) { svProg('⚠️ ' + e.message, 0); const b = $('[data-act=svAuto]'); if (b) b.disabled = false; }
 };
 /* Ide video harian dari Beranda */
-ACT.ideaMake = async el => {
+ACT.ideaMake = el => {
+  const i = Number(el.dataset.i), idea = (D.rec?.videoIdeas || [])[i]; if (!idea) return;
+  openModal(`<h3>⚡ Buat video</h3><div class="small"><b>${esc(idea.topic)}</b></div>
+    <div class="card hl" style="margin-top:12px"><b>🎬 Lewat Pabrik Konten (disarankan)</b>
+      <div class="small muted" style="margin-top:4px">Suara Kilo, maskot, animasi & infografis, subtitle, musik. Hasil dikirim ke Telegram.</div>
+      <label>Durasi</label><div class="seg" id="pkDur">${[[60, '±1 menit'], [120, '±2 menit'], [170, '±3 menit']].map(([v, t], k) => `<button data-act="segPick" data-v="${v}" class="${k === 0 ? 'on' : ''}">${t}</button>`).join('')}</div>
+      ${idea.pilar === 'keluarga' ? `<label>Gaya</label><div class="seg" id="pkGaya">${[['keluarga', '👨‍👩‍👧 Cerita keluarga'], ['edukasi', '🤖 Dijelaskan Kilo']].map(([v, t]) => `<button data-act="segPick" data-v="${v}" class="${(idea.style === 'keluarga') === (v === 'keluarga') ? 'on' : ''}">${t}</button>`).join('')}</div><div class="tiny muted" style="margin-top:4px">Cerita keluarga: Ayah, Ibu, Kakak & Adik ngobrol di ruang keluarga, Kilo merangkum tipsnya.</div>` : ''}
+      <button class="btn pri block" style="margin-top:10px" data-act="ideaPabrik" data-i="${i}">🎬 Kirim ke Pabrik</button></div>
+    <div class="card" style="margin-top:8px"><b>📱 Buat langsung di HP</b>
+      <div class="small muted" style="margin-top:4px">Cepat dan bisa diedit di sini. Suara & video stok hanya muncul jika kunci TTS/Pexels sudah diisi di Worker.</div>
+      <button class="btn block" style="margin-top:10px" data-act="ideaLocal" data-i="${i}">📱 Buat di HP</button></div>`);
+};
+async function kirimPabrik(body, btn) {
+  if (!D.settings.pabrikPin) { closeModal(); go('settings'); return toast('Isi PIN Pabrik dulu di ⚙️ Atur', 4000); }
+  if (btn) { btn.disabled = true; btn.textContent = 'Mengirim…'; }
+  try { const r = await api('/pabrik', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); closeModal(); toast(r.pesan || '✅ Terkirim ke pabrik', 6000); }
+  catch (e) { if (btn) { btn.disabled = false; btn.textContent = '🎬 Coba lagi'; } toast('⚠️ ' + e.message, 6000); }
+}
+ACT.ideaPabrik = el => {
   const idea = (D.rec?.videoIdeas || [])[Number(el.dataset.i)]; if (!idea) return;
+  const gaya = idea.pilar === 'keluarga' ? ($('#pkGaya .on')?.dataset.v || idea.style) : idea.style;
+  const tag = idea.pilar ? `[${idea.pilar}${gaya ? ':' + gaya : ''}] ` : '';
+  kirimPabrik({ jenis: 'topik', topik: tag + idea.topic, durasi: Number($('#pkDur .on')?.dataset.v || 60) }, el);
+};
+ACT.svPabrik = el => {
+  const t = ($('#svTopic')?.value || '').trim(); if (!t) return toast('Isi topik dulu');
+  kirimPabrik({ jenis: 'topik', topik: t, durasi: Number(SVCUR?.duration || 60) }, el);
+};
+ACT.ideaLocal = async el => {
+  const idea = (D.rec?.videoIdeas || [])[Number(el.dataset.i)]; if (!idea) return;
+  closeModal();
   ensureAudio();
   const sv = newSV(idea.topic, idea.style || 'edukasi'); (D.svideos = D.svideos || []).push(sv); save();
   go('studio', { sv: sv.id });
   try { await svScript(sv, svProg); svView(sv.id); svProg('Membuat suara & visual…', 10); await svAssets(sv, svProg); svView(sv.id); toast('✅ Draf video siap: cek, lalu tekan 🚀 Export'); }
   catch (e) { svProg('⚠️ ' + e.message, 0); }
+};
+
+/* Klip otomatis dari rekomendasi */
+let AUTO_AFTER_PICK = false;
+ACT.pickClip = el => {
+  const p = (D.rec?.picks || [])[Number(el.dataset.i)]; if (!p) return;
+  openModal(`<h3>✂️ Klip otomatis</h3><div class="small"><b>${esc(p.title)}</b><div class="muted">${esc(p.channel || '')}</div></div>
+    <div class="note">⚖️ Hanya untuk video yang Anda punya izin: kampanye clipping resmi, izin tertulis dari kreator, atau video milik sendiri. Potongin tidak mengunduh dari YouTube; pakai file/footage resmi yang diberikan.</div>
+    ${(p.angles || []).length ? `<div class="small" style="margin-top:8px">Ide sudut klip: ${(p.angles || []).map(a => `<span class="chip y">${esc(a)}</span>`).join('')}</div>` : ''}
+    <div class="card" style="margin-top:12px"><b>📱 Punya file videonya di HP</b>
+      <div class="small muted" style="margin-top:4px">Pilih file, lalu Mode Otomatis langsung terbuka: transkrip → momen terbaik → edit → export.</div>
+      <button class="btn pri block" style="margin-top:10px" data-act="pickClipFile">📂 Pilih file & mulai</button></div>
+    <div class="card" style="margin-top:8px"><b>🔗 Punya link footage resmi</b>
+      <div class="small muted" style="margin-top:4px">Link Google Drive/Dropbox/.mp4 dari brief kampanye. Diproses Pabrik Konten, klip dikirim ke Telegram.</div>
+      <label>Link footage</label><input id="pkUrl" placeholder="https://drive.google.com/…" autocapitalize="off" autocorrect="off">
+      <label>Tag wajib kampanye (opsional)</label><input id="pkTags" placeholder="#namakampanye @akunbrand">
+      <label>Jumlah klip</label><div class="seg" id="pkN">${[3, 5, 8].map(n => `<button data-act="segPick" data-v="${n}" class="${n === 5 ? 'on' : ''}">${n} klip</button>`).join('')}</div>
+      <button class="btn block" style="margin-top:10px" data-act="pickClipLink" data-i="${el.dataset.i}">🎬 Kirim ke Pabrik</button></div>`);
+};
+ACT.pickClipFile = () => { closeModal(); AUTO_AFTER_PICK = true; ACT.newProject(); };
+ACT.pickClipLink = el => {
+  const p = (D.rec?.picks || [])[Number(el.dataset.i)] || {};
+  const url = ($('#pkUrl')?.value || '').trim(); if (!url) return toast('Tempel link footage dulu');
+  kirimPabrik({ jenis: 'klip', url, tags: ($('#pkTags')?.value || '').trim(), jumlah: Number($('#pkN .on')?.dataset.v || 5), label: p.title || url }, el);
 };
 
 /* ======================= KAMPANYE (Versi 3) ======================= */
@@ -1534,8 +1595,8 @@ function campDetail(id) {
 }
 ACT.postForm = el => postForm(el.dataset.id, { campaignId: el.dataset.c });
 ACT.quickPost = () => postForm(null, {});
-const POST_PLATS = ['TikTok', 'Reels', 'Shorts', 'Facebook', 'X', 'Lainnya'];
-const PLAT_ICON = { TikTok: '🎵', Reels: '📸', Shorts: '▶️', Facebook: '📘', X: '✖️', Lainnya: '🌐' };
+const POST_PLATS = ['TikTok', 'Reels', 'Shorts', 'Facebook', 'Threads', 'YouTube', 'X', 'Lainnya'];
+const PLAT_ICON = { TikTok: '🎵', Reels: '📸', Shorts: '▶️', Facebook: '📘', Threads: '🧵', YouTube: '📺', X: '✖️', Lainnya: '🌐' };
 function postForm(id, pre = {}) {
   const p = id ? D.posts.find(x => x.id === id) : { date: todayStr(), views: 0, campaignId: D.campaigns.find(c => c.status === 'aktif')?.id || '', ...pre };
   const campSel = `<option value="">— Konten sendiri (tanpa kampanye) —</option>` + D.campaigns.map(c => `<option value="${c.id}" ${c.id === p.campaignId ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
@@ -1613,6 +1674,7 @@ VIEWS.settings = () => {
       <label>AI untuk analisis & hook</label>
       <div class="seg"><button data-act="setProv" data-v="groq" class="${s.provider === 'groq' ? 'on' : ''}">Groq (gratis)</button><button data-act="setProv" data-v="claude" class="${s.provider === 'claude' ? 'on' : ''}">Claude</button></div>
       <div class="tiny muted" style="margin-top:6px">Transkrip suara selalu memakai Groq Whisper. Claude dipakai untuk memilih momen, hook, dan rekomendasi bila dipilih.</div>
+      <label>PIN Pabrik Konten (sama dengan secret PABRIK_PIN di Worker)</label><input id="sPin" type="password" value="${esc(s.pabrikPin || '')}" autocapitalize="off" autocorrect="off" placeholder="kosongkan bila tidak memakai pabrik">
       <button class="btn block" style="margin-top:10px" data-act="testConn">🔎 Tes koneksi</button><div id="connInfo" class="small" style="margin-top:8px"></div>
     </div>
     <div class="card"><h3>🎯 Preferensi</h3>
@@ -1636,7 +1698,7 @@ VIEWS.settings = () => {
 ACT.setProv = el => { D.settings.provider = el.dataset.v; el.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === el)); save(); };
 ACT.saveSettings = () => {
   const s = D.settings, v = id => $('#' + id).value.trim();
-  Object.assign(s, { workerUrl: v('sUrl'), license: v('sLic'), niche: v('sNiche'), lang: v('sLang'), res: Number(v('sRes')), dailyTarget: Number(v('sTarget')) || 3, momentsPerBlock: clamp(Number(v('sMpb')) || 3, 1, 6), usdRate: Number(v('sUsd')) || 16500, watermark: v('sWm') });
+  Object.assign(s, { workerUrl: v('sUrl'), license: v('sLic'), niche: v('sNiche'), lang: v('sLang'), res: Number(v('sRes')), dailyTarget: Number(v('sTarget')) || 3, momentsPerBlock: clamp(Number(v('sMpb')) || 3, 1, 6), usdRate: Number(v('sUsd')) || 16500, watermark: v('sWm'), pabrikPin: v('sPin') });
   if (D.rec) D.rec.date = ''; // muat ulang rekomendasi dengan niche baru
   save(); toast('✅ Pengaturan disimpan');
 };
@@ -1645,7 +1707,7 @@ ACT.testConn = async () => {
   const box = $('#connInfo'); box.textContent = 'Menghubungi…';
   try {
     const r = await api('/me'), l = r.license || {};
-    box.innerHTML = `✅ Terhubung<br>Groq: ${r.providers?.groq ? '✅' : '❌'} · Claude: ${r.providers?.claude ? '✅' : '❌'} · YouTube: ${r.youtube ? '✅' : '❌'}<br>Suara AI: ${r.tts?.google ? 'Google ✅' : r.tts?.openai ? 'OpenAI ✅' : '❌ (mode tanpa suara saja)'} · Visual Pexels: ${r.pexels ? '✅' : '❌'}<br>Lisensi: <b>${esc(l.name || '')}</b> (${esc(l.plan || '')})${l.daily ? ` · kuota ${l.used}/${l.daily} hari ini` : ' · tanpa batas'}${l.exp ? ` · s/d ${fmtDate(l.exp)}` : ''}`;
+    box.innerHTML = `✅ Terhubung<br>Groq: ${r.providers?.groq ? '✅' : '❌'} · Claude: ${r.providers?.claude ? '✅' : '❌'} · YouTube: ${r.youtube ? '✅' : '❌'}<br>Suara AI: ${r.tts?.google ? 'Google ✅' : r.tts?.openai ? 'OpenAI ✅' : '❌ (mode tanpa suara saja)'} · Visual Pexels: ${r.pexels ? '✅' : '❌'}<br>Pabrik Konten: ${r.pabrik ? '✅ siap' : '❌ (tambahkan PABRIK_PIN di Worker)'}<br>Lisensi: <b>${esc(l.name || '')}</b> (${esc(l.plan || '')})${l.daily ? ` · kuota ${l.used}/${l.daily} hari ini` : ' · tanpa batas'}${l.exp ? ` · s/d ${fmtDate(l.exp)}` : ''}`;
   } catch (e) { box.textContent = '⚠️ ' + e.message; }
 };
 ACT.backup = () => {
@@ -1661,7 +1723,7 @@ $('#backupPick').addEventListener('change', async e => {
 
 /* ======================= Mulai ======================= */
 (async () => {
-  try { const saved = await DB.get('data'); if (saved) D = { ...JSON.parse(JSON.stringify(DEFAULTS)), ...saved, settings: { ...DEFAULTS.settings, ...(saved.settings || {}) } }; } catch (e) { console.error(e); }
+  try { const saved = await DB.get('data'); if (saved) D = { ...JSON.parse(JSON.stringify(DEFAULTS)), ...saved, settings: { ...DEFAULTS.settings, ...(saved.settings || {}) } }; if (D.settings.niche === 'teknologi, bisnis, keuangan, mindset') D.settings.niche = DEFAULTS.settings.niche; } catch (e) { console.error(e); }
   try { navigator.storage?.persist?.(); } catch (e) {}
   $('#topInfo').textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short' });
   go('home');
